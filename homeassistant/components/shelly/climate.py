@@ -766,8 +766,8 @@ class RpcBluTrvClimate(ShellyRpcEntity, ClimateEntity):
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.TURN_ON
     )
-    _attr_hvac_modes = [HVACMode.HEAT]
-    _attr_hvac_mode = HVACMode.HEAT
+    _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]
+    _attr_hvac_mode = HVACMode.OFF
     _attr_target_temperature_step = BLU_TRV_TEMPERATURE_SETTINGS["step"]
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
 
@@ -805,9 +805,46 @@ class RpcBluTrvClimate(ShellyRpcEntity, ClimateEntity):
 
         return HVACAction.HEATING
 
+    @property
+    def hvac_mode(self) -> HVACMode:
+        """HVAC current mode."""
+        LOGGER.info(
+            "BluTRV %s HVAC mode requested: %s", self._id, self._config["enable"]
+        )
+        if not self._config["enable"]:
+            return HVACMode.OFF
+
+        return HVACMode.HEAT
+
     @rpc_call
     async def async_set_temperature(self, **kwargs: Any) -> None:
         """Set new target temperature."""
         await self.coordinator.device.blu_trv_set_target_temperature(
             self._id, kwargs[ATTR_TEMPERATURE]
         )
+
+    @rpc_call
+    async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
+        """Set new target hvac mode."""
+        LOGGER.info("Setting BluTRV %s HVAC mode to %s", self._id, hvac_mode.value)
+        enable = hvac_mode == HVACMode.HEAT
+        LOGGER.info("BluTRV %s enable set to %s", self._id, enable)
+        device = self.coordinator.device
+        params = {
+            "id": self._id,
+            "method": "Trv.SetConfig",
+            "params": {"id": 0, "config": {"enable": enable}},
+        }
+        await device.call_rpc("BluTRV.Call", params=params, timeout=60)
+
+        LOGGER.info("BluTRV %s HVAC mode set complete, updating config", self._id)
+        params = {
+            "id": self._id,
+            "method": "Trv.GetConfig",
+            "params": {"id": 0, "config": {"enable": enable}},
+        }
+        config = await device.call_rpc("BluTRV.Call", params=params, timeout=60)
+        if config is not None and "enable" in config:
+            self._config["enable"] = config["enable"]
+
+        LOGGER.info("BluTRV %s updated config %s", self._id, config)
