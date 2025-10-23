@@ -339,6 +339,13 @@ class ShellyBluTrvButton(ShellyRpcAttributeEntity, ButtonEntity):
         await self.coordinator.device.trigger_blu_trv_calibration(self._id)
 
 
+class ShellyBluTrvBoostButton(ShellyBluTrvButton):
+    @rpc_call
+    async def async_press(self) -> None:
+        """Triggers the Shelly button press service."""
+        await self.coordinator.device.blu_trv_set_boost(self._id)
+
+
 class RpcVirtualButton(ShellyRpcAttributeEntity, ButtonEntity):
     """Defines a Shelly RPC virtual component button."""
 
@@ -377,6 +384,13 @@ RPC_BUTTONS = {
         translation_key="calibrate",
         entity_category=EntityCategory.CONFIG,
         entity_class=ShellyBluTrvButton,
+        models={MODEL_BLU_GATEWAY_G3},
+    ),
+    "boost": RpcButtonDescription(
+        key="blutrv",
+        name="Boost",
+        translation_key="boost",
+        entity_class=ShellyBluTrvBoostButton,
         models={MODEL_BLU_GATEWAY_G3},
     ),
 }
