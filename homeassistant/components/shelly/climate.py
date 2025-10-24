@@ -767,6 +767,7 @@ class RpcBluTrvClimate(ShellyRpcEntity, ClimateEntity):
     _attr_supported_features = (
         ClimateEntityFeature.TARGET_TEMPERATURE
         | ClimateEntityFeature.TURN_ON
+        | ClimateEntityFeature.TURN_OFF
         | ClimateEntityFeature.PRESET_MODE
     )
     _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]
@@ -815,9 +816,6 @@ class RpcBluTrvClimate(ShellyRpcEntity, ClimateEntity):
     @property
     def hvac_mode(self) -> HVACMode:
         """HVAC current mode."""
-        LOGGER.info(
-            "BluTRV %s HVAC mode requested: %s", self._id, self._config["enable"]
-        )
         if not self._config["enable"]:
             return HVACMode.OFF
 
@@ -840,9 +838,7 @@ class RpcBluTrvClimate(ShellyRpcEntity, ClimateEntity):
     @rpc_call
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set new target hvac mode."""
-        LOGGER.info("Setting BluTRV %s HVAC mode to %s", self._id, hvac_mode.value)
         enable = hvac_mode == HVACMode.HEAT
-        LOGGER.info("BluTRV %s enable set to %s", self._id, enable)
         device = self.coordinator.device
         params = {
             "id": self._id,
@@ -851,7 +847,6 @@ class RpcBluTrvClimate(ShellyRpcEntity, ClimateEntity):
         }
         await device.call_rpc("BluTRV.Call", params=params, timeout=60)
 
-        LOGGER.info("BluTRV %s HVAC mode set complete, updating config", self._id)
         params = {
             "id": self._id,
             "method": "Trv.GetConfig",
@@ -860,5 +855,4 @@ class RpcBluTrvClimate(ShellyRpcEntity, ClimateEntity):
         config = await device.call_rpc("BluTRV.Call", params=params, timeout=60)
         if config is not None and "enable" in config:
             self._config["enable"] = config["enable"]
-
-        LOGGER.info("BluTRV %s updated config %s", self._id, config)
+            self.async_write_ha_state()
