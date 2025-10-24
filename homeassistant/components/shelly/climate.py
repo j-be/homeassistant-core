@@ -12,6 +12,7 @@ from aioshelly.exceptions import DeviceConnectionError, InvalidAuthError
 
 from homeassistant.components.climate import (
     DOMAIN as CLIMATE_DOMAIN,
+    PRESET_BOOST,
     PRESET_NONE,
     ClimateEntity,
     ClimateEntityDescription,
@@ -764,12 +765,18 @@ class RpcBluTrvClimate(ShellyRpcEntity, ClimateEntity):
     _attr_max_temp = BLU_TRV_TEMPERATURE_SETTINGS["max"]
     _attr_min_temp = BLU_TRV_TEMPERATURE_SETTINGS["min"]
     _attr_supported_features = (
-        ClimateEntityFeature.TARGET_TEMPERATURE | ClimateEntityFeature.TURN_ON
+        ClimateEntityFeature.TARGET_TEMPERATURE
+        | ClimateEntityFeature.TURN_ON
+        | ClimateEntityFeature.PRESET_MODE
     )
     _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]
     _attr_hvac_mode = HVACMode.OFF
     _attr_target_temperature_step = BLU_TRV_TEMPERATURE_SETTINGS["step"]
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_preset_modes = [
+        PRESET_NONE,
+        PRESET_BOOST,
+    ]
 
     def __init__(self, coordinator: ShellyRpcCoordinator, id_: int) -> None:
         """Initialize."""
@@ -815,6 +822,13 @@ class RpcBluTrvClimate(ShellyRpcEntity, ClimateEntity):
             return HVACMode.OFF
 
         return HVACMode.HEAT
+
+    @property
+    def preset_mode(self) -> str:
+        """Return the current preset mode."""
+        if self.status["pos"] == 100:
+            return PRESET_BOOST
+        return PRESET_NONE
 
     @rpc_call
     async def async_set_temperature(self, **kwargs: Any) -> None:
