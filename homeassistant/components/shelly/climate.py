@@ -856,3 +856,20 @@ class RpcBluTrvClimate(ShellyRpcEntity, ClimateEntity):
         if config is not None and "enable" in config:
             self._config["enable"] = config["enable"]
             self.async_write_ha_state()
+
+    @rpc_call
+    async def async_set_preset_mode(self, preset_mode: str) -> None:
+        """Set new preset mode."""
+        if preset_mode == PRESET_BOOST:
+            await self.coordinator.device.blu_trv_set_boost(self._id)
+        else:
+            target_temp = self.target_temperature
+            # WORKAROUND: Clear boost by slightly adjusting the target temperature
+            await self.coordinator.device.blu_trv_clear_boost(self._id)
+            if target_temp is not None:
+                await self.coordinator.device.blu_trv_set_target_temperature(
+                    self._id, target_temp - 0.1
+                )
+                await self.coordinator.device.blu_trv_set_target_temperature(
+                    self._id, target_temp + 0.1
+                )
